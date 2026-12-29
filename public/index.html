@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Семейная Новогодняя Викторина</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-cream: #F7F3E8;
+      --burgundy: #731728;
+      --burgundy-dark: #500d1a;
+      --forest-green: #1B382B;
+      --white: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
+
+    body {
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(#d3c7b5 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--burgundy-dark);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--burgundy);
+      color: var(--white);
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+      border-bottom: 6px solid;
+      border-image: repeating-linear-gradient(45deg, #fff, #fff 10px, #a81c2d 10px, #a81c2d 20px, #1b382b 20px, #1b382b 30px) 10;
+    }
+
+    h1 { font-family: 'Playfair Display', serif; font-size: 2.2rem; }
+    .cursive { font-family: 'Caveat', cursive; font-size: 2rem; color: #ffcad1; }
+
+    #lobby-screen {
+      display: flex;
+      flex: 1;
+      justify-content: center;
+      align-items: center;
+      gap: 60px;
+      padding: 40px;
+    }
+
+    .qr-card {
+      background: var(--white);
+      padding: 25px;
+      border-radius: 40px;
+      box-shadow: 0 10px 30px rgba(115,23,40,0.12);
+      text-align: center;
+      border: 4px solid var(--forest-green);
+    }
+
+    .qr-card img { width: 250px; height: 250px; display: block; margin: 0 auto; border-radius: 12px; }
+
+    #board-screen { display: none; flex: 1; padding: 30px 50px; }
+
+    .grid-board {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .category-row {
+      display: grid;
+      grid-template-columns: 280px repeat(auto-fit, minmax(120px, 1fr));
+      gap: 15px;
+    }
+
+    .scallop-badge {
+      background: var(--forest-green);
+      color: var(--white);
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      text-align: center;
+      border-radius: 20px;
+      border: 2px dashed rgba(255,255,255,0.4);
+    }
+
+    .price-btn {
+      background: var(--burgundy);
+      color: var(--white);
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      padding: 20px;
+      transition: all 0.2s ease;
+      box-shadow: 0 6px 0 var(--burgundy-dark);
+    }
+
+    .price-btn:hover { transform: translateY(-2px); background: #8e1c31; }
+    .price-btn.played { background: #d4c8b8; color: #9c8e7c; box-shadow: none; cursor: default; transform: none; }
+
+    #question-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(40, 8, 15, 0.85);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      z-index: 100;
+    }
+
+    .question-card {
+      background: var(--white);
+      width: 920px;
+      min-height: 520px;
+      border-radius: 40px;
+      padding: 40px 50px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 8px solid var(--forest-green);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+
+    .q-theme { font-family: 'Caveat', cursive; font-size: 2.3rem; color: var(--burgundy); }
+    .q-text { font-family: 'Playfair Display', serif; font-size: 2.3rem; line-height: 1.3; margin: 15px 0; }
+
+    .status-banner {
+      border-radius: 25px;
+      padding: 18px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin: 10px 0;
+    }
+    .banner-typing { background: #fff3cd; border: 3px dashed #ff9800; color: #856404; }
+    .banner-checking { background: #e3f2fd; border: 3px dashed #1976d2; color: #0d47a1; }
+    .banner-correct { background: #e8f5e9; border: 3px solid #2e7d32; color: #1b5e20; }
+    .banner-wrong { background: #ffebee; border: 3px solid #c62828; color: #b71c1c; }
+
+    .host-controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 15px; }
+
+    .btn-ctrl {
+      padding: 12px 24px;
+      border-radius: 25px;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      color: white;
+    }
+
+    footer {
+      background: var(--white);
+      padding: 15px 40px;
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      box-shadow: 0 -4px 15px rgba(0,0,0,0.05);
+    }
+
+    .player-chip {
+      background: var(--bg-cream);
+      border: 2px solid var(--forest-green);
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>Своя Игра</h1>
+      <span class="cursive">Семейное застолье 2026</span>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button onclick="showLobby()" style="background:#fff; color:var(--burgundy); border:none; padding:10px 20px; border-radius:20px; font-weight:700; cursor:pointer;">
+        Показать QR-код
+      </button>
+      <button onclick="startGame()" style="background:var(--forest-green); color:white; border:none; padding:10px 25px; border-radius:20px; font-weight:700; cursor:pointer;">
+        К Табло Игры ➔
+      </button>
+    </div>
+  </header>
+
+  <!-- Экран с QR-кодом -->
+  <div id="lobby-screen">
+    <div class="qr-card">
+      <img id="qr-img" src="" alt="Генерация QR-кода...">
+      <h3 style="margin-top: 15px; font-family:'Playfair Display', serif;">Наведите камеру телефона!</h3>
+      <p style="color:#666; margin-top:6px; font-size: 0.95rem; font-weight:600;" id="join-url">Загрузка...</p>
+    </div>
+    <div style="max-width: 500px;">
+      <h2 style="font-family:'Playfair Display', serif; font-size: 2.8rem; color: var(--burgundy);">Добро пожаловать!</h2>
+      <p style="font-size: 1.2rem; margin-top: 15px; line-height: 1.5;">
+        1. Отсканируйте QR-код и введите имя.<br>
+        2. Жмите кнопку быстрее всех!<br>
+        3. Вписывайте ответ прямо в телефон — ИИ сам проверит его и начислит очки!
+      </p>
+    </div>
+  </div>
+
+  <div id="board-screen">
+    <div class="grid-board" id="categories-container"></div>
+  </div>
+
+  <div id="question-modal">
+    <div class="question-card">
+      <div>
+        <div class="q-theme" id="modal-theme">Тема</div>
+        <div style="font-weight:800; color:var(--forest-green); font-size:1.2rem;" id="modal-price">100 очков</div>
+      </div>
+
+      <div class="q-text" id="modal-question">Текст вопроса</div>
+      <div id="ai-status-box" style="display:none;" class="status-banner"></div>
+
+      <div id="answer-box" style="display:none; font-size:1.3rem; color:#1b5e20; font-weight:700; margin-top:8px;">
+        Правильный ответ: <span id="modal-answer"></span>
+      </div>
+
+      <div class="host-controls">
+        <button id="btn-override" class="btn-ctrl" style="display:none; background:#ef6c00;" onclick="overrideCorrect()">
+          Спорный ответ — засчитать!
+        </button>
+        <button class="btn-ctrl" style="background:var(--forest-green);" onclick="revealAnswerManual()">
+          Показать правильный ответ
+        </button>
+        <button class="btn-ctrl" style="background:#616161;" onclick="closeQuestionModal()">
+          Закрыть вопрос
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer id="players-footer"></footer>
+
+  <script>
+    const socket = io();
+    let currentQ = null;
+    let questionsData = [];
+
+    // === САМООПРЕДЕЛЕНИЕ ССЫЛКИ И УНИВЕРСАЛЬНЫЙ QR-КОД ===
+    const playerUrl = window.location.origin + '/player.html';
+    document.getElementById('join-url').innerText = playerUrl;
+    // Генерируем точнейший QR-код прямо через быстрый облачный API:
+    document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(playerUrl)}`;
+
+    const synth = window.speechSynthesis;
+    function speakText(text) {
+      if (!synth) return;
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ru-RU';
+      utterance.rate = 1.02;
+      synth.speak(utterance);
+    }
+
+    socket.emit('getHostData');
+
+    socket.on('initHost', (data) => {
+      questionsData = data.questions || [];
+      buildBoard();
+      updatePlayersList(data.players || {});
+    });
+
+    socket.on('updatePlayers', (players) => updatePlayersList(players));
+
+    function updatePlayersList(players) {
+      const footer = document.getElementById('players-footer');
+      const list = Object.values(players);
+      if (list.length === 0) {
+        footer.innerHTML = "Ожидание подключения гостей по QR-коду...";
+        return;
+      }
+      list.sort((a, b) => b.score - a.score);
+      footer.innerHTML = list.map(p => `
+        <div class="player-chip">
+          <span>${p.name}:</span>
+          <span style="color:${p.score < 0 ? '#c62828' : 'var(--burgundy)'};">${p.score}</span>
+        </div>
+      `).join('');
+    }
+
+    function showLobby() {
+      document.getElementById('board-screen').style.display = 'none';
+      document.getElementById('lobby-screen').style.display = 'flex';
+    }
+
+    function startGame() {
+      document.getElementById('lobby-screen').style.display = 'none';
+      document.getElementById('board-screen').style.display = 'block';
+    }
+
+    function buildBoard() {
+      const container = document.getElementById('categories-container');
+      container.innerHTML = '';
+
+      questionsData.forEach((cat, catIdx) => {
+        const row = document.createElement('div');
+        row.className = 'category-row';
+        row.innerHTML = `<div class="scallop-badge">${cat.category}</div>`;
+
+        cat.questions.forEach((q, qIdx) => {
+          row.innerHTML += `
+            <button class="price-btn" id="btn-${catIdx}-${qIdx}" onclick="openQuestion(${catIdx}, ${qIdx})">
+              ${q.price}
+            </button>
+          `;
+        });
+        container.appendChild(row);
+      });
+    }
+
+    function openQuestion(catIdx, qIdx) {
+      const btn = document.getElementById(`btn-${catIdx}-${qIdx}`);
+      if (btn.classList.contains('played')) return;
+      btn.classList.add('played');
+
+      currentQ = questionsData[catIdx].questions[qIdx];
+      currentQ.theme = questionsData[catIdx].category;
+
+      document.getElementById('modal-theme').innerText = currentQ.theme;
+      document.getElementById('modal-price').innerText = `Стоимость: ${currentQ.price} очков`;
+      document.getElementById('modal-question').innerText = currentQ.question;
+      document.getElementById('modal-answer').innerText = currentQ.answer;
+
+      document.getElementById('answer-box').style.display = 'none';
+      document.getElementById('ai-status-box').style.display = 'none';
+      document.getElementById('btn-override').style.display = 'none';
+      document.getElementById('question-modal').style.display = 'flex';
+
+      socket.emit('openQuestion', currentQ);
+      speakText(`${currentQ.theme}, за ${currentQ.price}. ${currentQ.question}`);
+    }
+
+    socket.on('buzzerWon', (player) => {
+      const box = document.getElementById('ai-status-box');
+      box.className = 'status-banner banner-typing';
+      box.style.display = 'block';
+      box.innerText = `✍️ Кнопку нажал(а) ${player.name}! Вводит ответ на телефоне...`;
+      document.getElementById('btn-override').style.display = 'none';
+      speakText(`Отвечает ${player.name}! Ждём ответ.`);
+    });
+
+    socket.on('aiChecking', ({ playerName, userText }) => {
+      const box = document.getElementById('ai-status-box');
+      box.className = 'status-banner banner-checking';
+      box.style.display = 'block';
+      box.innerText = `🤖 Ответ от ${playerName}: «${userText}» — ИИ проверяет...`;
+    });
+
+    socket.on('answerEvaluated', (res) => {
+      const box = document.getElementById('ai-status-box');
+      box.style.display = 'block';
+
+      if (res.isCorrect) {
+        box.className = 'status-banner banner-correct';
+        box.innerText = `✅ ${res.playerName} отвечает: «${res.userText}» — ВЕРНО! (+${res.points} очков)`;
+        document.getElementById('answer-box').style.display = 'block';
+        document.getElementById('btn-override').style.display = 'none';
+        speakText(`Ответ ${res.userText}. И это абсолютно верно! Плюс ${res.points} очков игроку ${res.playerName}! ${res.comment}`);
+      } else {
+        box.className = 'status-banner banner-wrong';
+        box.innerText = `❌ ${res.playerName} отвечает: «${res.userText}» — НЕВЕРНО! (-${res.points} очков). Остальные могут нажать кнопку!`;
+        document.getElementById('btn-override').style.display = 'inline-block';
+        speakText(`Ответ ${res.userText} — к сожалению, неверный! Минус ${res.points} очков. Другие игроки могут ответить!`);
+      }
+    });
+
+    function overrideCorrect() {
+      socket.emit('overrideCorrect');
+    }
+
+    socket.on('overrideSuccess', (data) => {
+      const box = document.getElementById('ai-status-box');
+      box.className = 'status-banner banner-correct';
+      box.innerText = `✅ Ответ засчитан игроку ${data.playerName}! (+${data.points} очков)`;
+      document.getElementById('answer-box').style.display = 'block';
+      document.getElementById('btn-override').style.display = 'none';
+      speakText(`Ведущий засчитывает ответ! Плюс ${data.points} очков игроку ${data.playerName}!`);
+    });
+
+    function revealAnswerManual() {
+      document.getElementById('answer-box').style.display = 'block';
+      if (currentQ) {
+        speakText(`Правильный ответ: ${currentQ.answer}. ${currentQ.comment || ''}`);
+      }
+    }
+
+    function closeQuestionModal() {
+      synth.cancel();
+      document.getElementById('question-modal').style.display = 'none';
+      socket.emit('closeQuestion');
+    }
+  </script>
+</body>
+</html>
